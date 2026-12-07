@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { addDaysToIso, formatUsd, todayIso } from "../lib/format";
 import { sendWhatsAppForSubscription } from "../lib/whatsapp";
 import type {
+  PaymentMethod,
   ProviderAccount,
   ProviderAccountInput,
   Service,
@@ -18,6 +19,7 @@ interface AccountsPageProps {
   services: Service[];
   subscriptions: SubscriptionView[];
   settings: SettingsMap;
+  paymentMethods: PaymentMethod[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -27,6 +29,7 @@ export function AccountsPage({
   services,
   subscriptions,
   settings,
+  paymentMethods,
   onRefresh,
   onNotify,
 }: AccountsPageProps) {
@@ -140,7 +143,12 @@ export function AccountsPage({
 
   const handleSendNewPassword = async (sub: SubscriptionView) => {
     try {
-      await sendWhatsAppForSubscription(sub, "update_password", settings);
+      await sendWhatsAppForSubscription(
+        sub,
+        "update_password",
+        settings,
+        paymentMethods
+      );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), true);
     }

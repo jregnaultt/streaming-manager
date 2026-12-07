@@ -1,10 +1,13 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
+  CreditCard,
   Database,
   Download,
   FileSpreadsheet,
+  Plus,
   RefreshCw,
   Save,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -15,20 +18,28 @@ import {
   downloadAndInstallUpdate,
   type AvailableUpdate,
 } from "../lib/updater";
-import type { ExcelImportPayload, SettingsMap } from "../types";
+import { formatPaymentMethodsBlock } from "../lib/whatsapp";
+import type { ExcelImportPayload, PaymentMethod, SettingsMap } from "../types";
 
 interface SettingsPageProps {
   settings: SettingsMap;
+  paymentMethods: PaymentMethod[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
 export function SettingsPage({
   settings,
+  paymentMethods,
   onRefresh,
   onNotify,
 }: SettingsPageProps) {
   const [form, setForm] = useState<SettingsMap>(settings);
+  const [methodsDraft, setMethodsDraft] = useState<PaymentMethod[]>(paymentMethods);
+  const [newMethodName, setNewMethodName] = useState("");
+  const [newMethodDetails, setNewMethodDetails] = useState("");
+  const [savingMethods, setSavingMethods] = useState(false);
+
   const [dbPath, setDbPath] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -48,6 +59,10 @@ export function SettingsPage({
   useEffect(() => {
     setForm(settings);
   }, [settings]);
+
+  useEffect(() => {
+    setMethodsDraft(paymentMethods);
+  }, [paymentMethods]);
 
   useEffect(() => {
     api.getDbPath().then(setDbPath).catch(() => {});
@@ -162,6 +177,61 @@ export function SettingsPage({
     }
   };
 
+  const handleSavePaymentMethods = async () => {
+    setSavingMethods(true);
+    try {
+      for (const m of methodsDraft) {
+        await api.savePaymentMethod({
+          id: m.id,
+          name: m.name,
+          slug: m.slug,
+          details: m.details,
+          active: m.active,
+        });
+      }
+      await onRefresh();
+      onNotify("Métodos de pago guardados");
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : String(err), true);
+    } finally {
+      setSavingMethods(false);
+    }
+  };
+
+  const handleAddPaymentMethod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMethodName.trim()) return;
+    setSavingMethods(true);
+    try {
+      await api.savePaymentMethod({
+        id: null,
+        name: newMethodName.trim(),
+        slug: null,
+        details: newMethodDetails.trim(),
+        active: true,
+      });
+      setNewMethodName("");
+      setNewMethodDetails("");
+      await onRefresh();
+      onNotify("Método de pago agregado");
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : String(err), true);
+    } finally {
+      setSavingMethods(false);
+    }
+  };
+
+  const handleDeletePaymentMethod = async (m: PaymentMethod) => {
+    if (!window.confirm(`¿Eliminar el método "${m.name}"?`)) return;
+    try {
+      await api.deletePaymentMethod(m.id);
+      await onRefresh();
+      onNotify("Método de pago eliminado");
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : String(err), true);
+    }
+  };
+
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
     setUpdateMsg("");
@@ -171,7 +241,7 @@ export function SettingsPage({
       setUpdateMsg(
         u
           ? `Nueva versión v${u.version} lista para instalar.`
-          : "Ya tienes la última versión instalada (v1.1.1)."
+          : "Ya tienes la última versión instalada (v1.2.0)."
       );
     } catch (err) {
       setUpdateMsg(
@@ -373,48 +443,163 @@ export function SettingsPage({
         </div>
       </div>
 
-      {/* WhatsApp Templates & Payment Info */}
+      {/* Payment Methods */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <CreditCard className="w-5 h-5 text-emerald-400" />
+            <div>
+              <h2 className="font-semibold text-slate-100">Métodos de Pago</h2>
+              <p className="text-xs text-slate-400">
+                Configura Pago Móvil, Binance Pay, Zinli, Zelle, etc. Todo lo activo con datos se incluirá en{" "}
+                <code className="text-emerald-300">{"{pago}"}</code> y{" "}
+                <code className="text-emerald-300">{"{metodos_pago}"}</code>.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSavePaymentMethods}
+            disabled={savingMethods}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium disabled:opacity-50"
+          >
+            <Save className="w-3.5 h-3.5" />
+            {savingMethods ? "Guardando..." : "Guardar Métodos"}
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          {methodsDraft.map((m, idx) => (
+            <div
+              key={m.id}
+              className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-slate-950/60 border border-slate-800 rounded-xl p-2.5"
+            >
+              <label className="md:col-span-3 flex items-center gap-2 text-sm text-slate-100 font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={m.active}
+                  onChange={(e) => {
+                    const next = [...methodsDraft];
+                    next[idx] = { ...m, active: e.target.checked };
+                    setMethodsDraft(next);
+                  }}
+                />
+                <input
+                  type="text"
+                  value={m.name}
+                  onChange={(e) => {
+                    const next = [...methodsDraft];
+                    next[idx] = { ...m, name: e.target.value };
+                    setMethodsDraft(next);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100"
+                />
+              </label>
+
+              <div className="md:col-span-6">
+                <input
+                  type="text"
+                  value={m.details}
+                  onChange={(e) => {
+                    const next = [...methodsDraft];
+                    next[idx] = { ...m, details: e.target.value };
+                    setMethodsDraft(next);
+                  }}
+                  placeholder={`Datos de ${m.name} (ej. correo, ID, teléfono, cédula...)`}
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 placeholder:text-slate-600"
+                />
+              </div>
+
+              <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-2">
+                <code className="px-2 py-1 rounded-md bg-slate-900 border border-slate-800 text-[11px] text-emerald-300">
+                  {`{${m.slug}}`}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => handleDeletePaymentMethod(m)}
+                  className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20"
+                  title="Eliminar método"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <form
+          onSubmit={handleAddPaymentMethod}
+          className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-800"
+        >
+          <input
+            type="text"
+            value={newMethodName}
+            onChange={(e) => setNewMethodName(e.target.value)}
+            placeholder="Nuevo método (ej. Wally, Airtm...)"
+            className="sm:col-span-4 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder:text-slate-600"
+          />
+          <input
+            type="text"
+            value={newMethodDetails}
+            onChange={(e) => setNewMethodDetails(e.target.value)}
+            placeholder="Datos / correo / cuenta..."
+            className="sm:col-span-6 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder:text-slate-600"
+          />
+          <button
+            type="submit"
+            disabled={savingMethods || !newMethodName.trim()}
+            className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-50"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Agregar
+          </button>
+        </form>
+      </div>
+
+      {/* WhatsApp Templates & Rate */}
       <form
         onSubmit={handleSaveSettings}
         className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4"
       >
         <h2 className="font-semibold text-slate-100">
-          Datos de Pago y Plantillas de WhatsApp
+          Tasa y Plantillas de WhatsApp
         </h2>
-        <p className="text-xs text-slate-400">
-          Variables disponibles:{" "}
-          <code className="text-emerald-300">
-            {"{nombre} {servicio} {dias} {correo} {clave} {perfil} {pin} {extra} {vencimiento} {pago}"}
-          </code>
-        </p>
+        <div className="text-xs text-slate-400 space-y-1.5">
+          <div>
+            Variables generales:{" "}
+            <code className="text-emerald-300">
+              {"{nombre} {servicio} {dias} {correo} {clave} {perfil} {pin} {extra} {vencimiento} {pago} {metodos_pago}"}
+            </code>
+          </div>
+          {methodsDraft.length > 0 && (
+            <div>
+              Variables por método de pago:{" "}
+              <code className="text-indigo-300">
+                {methodsDraft.map((m) => `{${m.slug}}`).join(" ")}
+              </code>
+            </div>
+          )}
+        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs text-slate-400 mb-1">Tasa Bs/$</label>
-            <input
-              type="text"
-              value={form.tasa_bs ?? ""}
-              onChange={(e) => setForm({ ...form, tasa_bs: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100"
-            />
+        <div className="max-w-xs">
+          <label className="block text-xs text-slate-400 mb-1">Tasa Bs/$</label>
+          <input
+            type="text"
+            value={form.tasa_bs ?? ""}
+            onChange={(e) => setForm({ ...form, tasa_bs: e.target.value })}
+            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100"
+          />
+        </div>
+
+        <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+          <div className="text-slate-400 font-medium">
+            Vista previa de <code className="text-emerald-300">{"{pago}"}</code> /{" "}
+            <code className="text-emerald-300">{"{metodos_pago}"}</code>:
           </div>
-          <div>
-            <label className="block text-xs text-slate-400 mb-1">
-              Datos de Pago Móvil / Cuenta
-            </label>
-            <input
-              type="text"
-              value={form.payment_info ?? ""}
-              onChange={(e) => setForm({ ...form, payment_info: e.target.value })}
-              placeholder="Ej. V-12345678 0412-1234567 BANCO"
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 placeholder:text-slate-600"
-            />
-            {!(form.payment_info ?? "").trim() && (
-              <p className="mt-1 text-[11px] text-amber-400">
-                Configura tu Pago Móvil aquí para que aparezca en los mensajes de cobro.
-              </p>
-            )}
-          </div>
+          <pre className="whitespace-pre-wrap font-sans text-slate-200">
+            {formatPaymentMethodsBlock(methodsDraft, form.payment_info ?? "") ||
+              "(Sin métodos con datos todavía — llena al menos uno arriba en Métodos de Pago)"}
+          </pre>
         </div>
 
         {(
@@ -454,7 +639,7 @@ export function SettingsPage({
           <div>
             <h2 className="font-semibold text-slate-100">Actualizaciones de la App</h2>
             <p className="text-xs text-slate-400">
-              Versión instalada: v1.1.1 · Las actualizaciones mantienen intacta tu base de datos SQLite
+              Versión instalada: v1.2.0 · Las actualizaciones mantienen intacta tu base de datos SQLite
             </p>
           </div>
           <div className="flex items-center gap-2">

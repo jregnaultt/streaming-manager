@@ -6,6 +6,8 @@ import type {
   ExcelImportPayload,
   ExcelImportResult,
   FinanceSummary,
+  PaymentMethod,
+  PaymentMethodInput,
   ProviderAccount,
   ProviderAccountInput,
   RechargeItem,
@@ -45,6 +47,10 @@ export const api = {
   listRechargeItems: () => invoke<RechargeItem[]>("list_recharge_items"),
   saveRechargeItem: (input: RechargeItemInput) => invoke<number>("save_recharge_item", { input }),
   deleteRechargeItem: (id: number) => invoke<void>("delete_recharge_item", { id }),
+
+  listPaymentMethods: () => invoke<PaymentMethod[]>("list_payment_methods"),
+  savePaymentMethod: (input: PaymentMethodInput) => invoke<number>("save_payment_method", { input }),
+  deletePaymentMethod: (id: number) => invoke<void>("delete_payment_method", { id }),
 
   listTransactions: () => invoke<Transaction[]>("list_transactions"),
   addTransaction: (input: TransactionInput) => invoke<number>("add_transaction", { input }),

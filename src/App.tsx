@@ -26,6 +26,7 @@ import type {
   Customer,
   DashboardSummary,
   FinanceSummary,
+  PaymentMethod,
   ProviderAccount,
   RechargeItem,
   Service,
@@ -55,6 +56,7 @@ export function App() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [finance, setFinance] = useState<FinanceSummary | null>(null);
   const [settings, setSettings] = useState<SettingsMap>({});
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [updatingApp, setUpdatingApp] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<number | null>(null);
@@ -68,7 +70,7 @@ export function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [dash, svs, custs, accs, subs, recs, txs, fin, sets] = await Promise.all([
+      const [dash, svs, custs, accs, subs, recs, txs, fin, sets, pms] = await Promise.all([
         api.getDashboardSummary(),
         api.listServices(),
         api.listCustomers(),
@@ -78,6 +80,7 @@ export function App() {
         api.listTransactions(),
         api.getFinanceSummary(),
         api.getSettings(),
+        api.listPaymentMethods(),
       ]);
       setDashboard(dash);
       setServices(svs);
@@ -88,6 +91,7 @@ export function App() {
       setTransactions(txs);
       setFinance(fin);
       setSettings(sets);
+      setPaymentMethods(pms);
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), true);
     }
@@ -155,7 +159,7 @@ export function App() {
               <div className="font-bold text-sm leading-tight text-slate-100">
                 Streaming Manager
               </div>
-              <div className="text-[11px] text-slate-400">SQLite Local · v1.1.1</div>
+              <div className="text-[11px] text-slate-400">SQLite Local · v1.2.0</div>
             </div>
           </div>
 
@@ -233,6 +237,7 @@ export function App() {
           <DashboardPage
             summary={dashboard}
             settings={settings}
+            paymentMethods={paymentMethods}
             onQuickRenew={handleQuickRenew}
             onNavigate={(next) => setTab(next)}
             onNotify={notify}
@@ -245,6 +250,7 @@ export function App() {
             customers={customers}
             accounts={accounts}
             settings={settings}
+            paymentMethods={paymentMethods}
             onRefresh={loadAll}
             onNotify={notify}
           />
@@ -255,6 +261,7 @@ export function App() {
             services={services}
             subscriptions={subscriptions}
             settings={settings}
+            paymentMethods={paymentMethods}
             onRefresh={loadAll}
             onNotify={notify}
           />
@@ -272,12 +279,18 @@ export function App() {
             finance={finance}
             transactions={transactions}
             services={services}
+            paymentMethods={paymentMethods}
             onRefresh={loadAll}
             onNotify={notify}
           />
         )}
         {tab === "settings" && (
-          <SettingsPage settings={settings} onRefresh={loadAll} onNotify={notify} />
+          <SettingsPage
+            settings={settings}
+            paymentMethods={paymentMethods}
+            onRefresh={loadAll}
+            onNotify={notify}
+          />
         )}
       </main>
 

@@ -165,6 +165,22 @@ export interface SettingItem {
 
 export type SettingsMap = Record<string, string>;
 
+export interface PaymentMethod {
+  id: number;
+  name: string;
+  slug: string;
+  details: string;
+  active: boolean;
+}
+
+export interface PaymentMethodInput {
+  id: number | null;
+  name: string;
+  slug: string | null;
+  details: string;
+  active: boolean;
+}
+
 export interface DashboardSummary {
   due_today: number;
   due_soon: number;

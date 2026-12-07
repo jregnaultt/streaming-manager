@@ -605,6 +605,96 @@ pub fn delete_recharge_item(state: State<AppState>, id: i64) -> Result<(), Strin
     Ok(())
 }
 
+fn slugify_payment_name(raw: &str) -> String {
+    let lower = raw
+        .trim()
+        .to_lowercase()
+        .replace('á', "a")
+        .replace('é', "e")
+        .replace('í', "i")
+        .replace('ó', "o")
+        .replace('ú', "u")
+        .replace('ñ', "n");
+    let mut slug = String::new();
+    let mut prev_underscore = false;
+    for ch in lower.chars() {
+        if ch.is_ascii_alphanumeric() {
+            slug.push(ch);
+            prev_underscore = false;
+        } else if !prev_underscore && !slug.is_empty() {
+            slug.push('_');
+            prev_underscore = true;
+        }
+    }
+    let trimmed = slug.trim_end_matches('_').to_string();
+    if trimmed.is_empty() {
+        "metodo_pago".to_string()
+    } else {
+        trimmed
+    }
+}
+
+#[tauri::command]
+pub fn list_payment_methods(state: State<AppState>) -> Result<Vec<PaymentMethod>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare("SELECT id, name, slug, details, active FROM payment_methods ORDER BY id ASC")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(PaymentMethod {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                slug: r.get(2)?,
+                details: r.get(3)?,
+                active: r.get::<_, i64>(4)? != 0,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_payment_method(state: State<AppState>, input: PaymentMethodInput) -> Result<i64, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let name = input.name.trim().to_string();
+    if name.is_empty() {
+        return Err("El nombre del método de pago es obligatorio".to_string());
+    }
+    let slug_raw = input
+        .slug
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&name);
+    let slug = slugify_payment_name(slug_raw);
+    let active_int = if input.active { 1 } else { 0 };
+
+    if let Some(id) = input.id {
+        conn.execute(
+            "UPDATE payment_methods SET name=?1, slug=?2, details=?3, active=?4 WHERE id=?5",
+            params![name, slug, input.details.trim(), active_int, id],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(id)
+    } else {
+        conn.execute(
+            "INSERT INTO payment_methods (name, slug, details, active) VALUES (?1, ?2, ?3, ?4)",
+            params![name, slug, input.details.trim(), active_int],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(conn.last_insert_rowid())
+    }
+}
+
+#[tauri::command]
+pub fn delete_payment_method(state: State<AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM payment_methods WHERE id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn list_transactions(state: State<AppState>) -> Result<Vec<Transaction>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;

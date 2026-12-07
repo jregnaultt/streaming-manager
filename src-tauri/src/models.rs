@@ -180,6 +180,24 @@ pub struct SettingItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaymentMethod {
+    pub id: i64,
+    pub name: String,
+    pub slug: String,
+    pub details: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PaymentMethodInput {
+    pub id: Option<i64>,
+    pub name: String,
+    pub slug: Option<String>,
+    pub details: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DashboardSummary {
     pub due_today: i64,
     pub due_soon: i64,

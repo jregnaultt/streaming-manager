@@ -115,6 +115,14 @@ pub fn init_schema_and_seed(conn: &Connection) -> Result<(), String> {
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS payment_methods (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL,
+            slug TEXT UNIQUE NOT NULL,
+            details TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1
+        );
         ",
     )
     .map_err(|e| format!("Error inicializando tablas: {e}"))?;
@@ -224,6 +232,22 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Error seeding settings: {e}"))?;
     }
 
+    let default_payment_methods = [
+        ("Pago Móvil", "pago_movil"),
+        ("Binance Pay", "binance"),
+        ("Zinli", "zinli"),
+        ("Zelle", "zelle"),
+        ("PayPal", "paypal"),
+    ];
+
+    for (name, slug) in default_payment_methods {
+        conn.execute(
+            "INSERT OR IGNORE INTO payment_methods (name, slug, details, active) VALUES (?1, ?2, '', 1)",
+            params![name, slug],
+        )
+        .map_err(|e| format!("Error seeding payment_methods: {e}"))?;
+    }
+
     Ok(())
 }
 
@@ -256,6 +280,11 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM recharge_items", [], |r| r.get(0))
             .unwrap();
         assert!(recharge_count >= 30);
+
+        let payment_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM payment_methods", [], |r| r.get(0))
+            .unwrap();
+        assert!(payment_count >= 5);
 
         // Idempotent second run
         init_schema_and_seed(&conn).unwrap();

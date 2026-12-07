@@ -16,6 +16,7 @@ import { addDaysToIso, formatUsd, todayIso } from "../lib/format";
 import { sendWhatsAppForSubscription, type WhatsAppActionType } from "../lib/whatsapp";
 import type {
   Customer,
+  PaymentMethod,
   ProviderAccount,
   Service,
   SettingsMap,
@@ -29,6 +30,7 @@ interface SubscriptionsPageProps {
   customers: Customer[];
   accounts: ProviderAccount[];
   settings: SettingsMap;
+  paymentMethods: PaymentMethod[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -41,6 +43,7 @@ export function SubscriptionsPage({
   customers,
   accounts,
   settings,
+  paymentMethods,
   onRefresh,
   onNotify,
 }: SubscriptionsPageProps) {
@@ -214,7 +217,7 @@ export function SubscriptionsPage({
 
   const handleWhatsApp = async (sub: SubscriptionView, action: WhatsAppActionType) => {
     try {
-      await sendWhatsAppForSubscription(sub, action, settings);
+      await sendWhatsAppForSubscription(sub, action, settings, paymentMethods);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), true);
     }
@@ -714,10 +717,18 @@ export function SubscriptionsPage({
                 <label className="block text-xs text-slate-400 mb-1">Método de Pago</label>
                 <input
                   type="text"
+                  list="renew-payment-methods"
                   value={renewMethod}
                   onChange={(e) => setRenewMethod(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100"
                 />
+                <datalist id="renew-payment-methods">
+                  {paymentMethods
+                    .filter((m) => m.active)
+                    .map((m) => (
+                      <option key={m.id} value={m.name} />
+                    ))}
+                </datalist>
               </div>
             </div>
 

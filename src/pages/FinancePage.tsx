@@ -3,12 +3,19 @@ import { useState } from "react";
 import { Modal } from "../components/Modal";
 import { api } from "../lib/api";
 import { formatBs, formatUsd, todayIso } from "../lib/format";
-import type { FinanceSummary, Service, Transaction, TransactionInput } from "../types";
+import type {
+  FinanceSummary,
+  PaymentMethod,
+  Service,
+  Transaction,
+  TransactionInput,
+} from "../types";
 
 interface FinancePageProps {
   finance: FinanceSummary | null;
   transactions: Transaction[];
   services: Service[];
+  paymentMethods: PaymentMethod[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -17,6 +24,7 @@ export function FinancePage({
   finance,
   transactions,
   services,
+  paymentMethods,
   onRefresh,
   onNotify,
 }: FinancePageProps) {
@@ -288,10 +296,18 @@ export function FinancePage({
               <label className="block text-xs text-slate-400 mb-1">Método</label>
               <input
                 type="text"
+                list="finance-payment-methods"
                 value={form.payment_method}
                 onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100"
               />
+              <datalist id="finance-payment-methods">
+                {paymentMethods
+                  .filter((m) => m.active)
+                  .map((m) => (
+                    <option key={m.id} value={m.name} />
+                  ))}
+              </datalist>
             </div>
             <div>
               <label className="block text-xs text-slate-400 mb-1">Fecha</label>

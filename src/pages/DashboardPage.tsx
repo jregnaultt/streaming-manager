@@ -11,11 +11,17 @@ import {
 import { ExpiryBadge, ServicePill } from "../components/Badge";
 import { addDaysToIso, formatBs, formatUsd, todayIso } from "../lib/format";
 import { sendWhatsAppForSubscription } from "../lib/whatsapp";
-import type { DashboardSummary, SettingsMap, SubscriptionView } from "../types";
+import type {
+  DashboardSummary,
+  PaymentMethod,
+  SettingsMap,
+  SubscriptionView,
+} from "../types";
 
 interface DashboardPageProps {
   summary: DashboardSummary | null;
   settings: SettingsMap;
+  paymentMethods: PaymentMethod[];
   onQuickRenew: (sub: SubscriptionView) => Promise<void>;
   onNavigate: (tab: "subscriptions" | "accounts" | "finance") => void;
   onNotify: (msg: string, isError?: boolean) => void;
@@ -24,6 +30,7 @@ interface DashboardPageProps {
 export function DashboardPage({
   summary,
   settings,
+  paymentMethods,
   onQuickRenew,
   onNavigate,
   onNotify,
@@ -36,7 +43,7 @@ export function DashboardPage({
 
   const handleCharge = async (sub: SubscriptionView) => {
     try {
-      await sendWhatsAppForSubscription(sub, "charge", settings);
+      await sendWhatsAppForSubscription(sub, "charge", settings, paymentMethods);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), true);
     }
