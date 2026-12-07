@@ -155,7 +155,7 @@ export function App() {
               <div className="font-bold text-sm leading-tight text-slate-100">
                 Streaming Manager
               </div>
-              <div className="text-[11px] text-slate-400">SQLite Local · v1.1.0</div>
+              <div className="text-[11px] text-slate-400">SQLite Local · v1.1.1</div>
             </div>
           </div>
 

@@ -171,7 +171,7 @@ export function SettingsPage({
       setUpdateMsg(
         u
           ? `Nueva versión v${u.version} lista para instalar.`
-          : "Ya tienes la última versión instalada (v1.1.0)."
+          : "Ya tienes la última versión instalada (v1.1.1)."
       );
     } catch (err) {
       setUpdateMsg(
@@ -454,7 +454,7 @@ export function SettingsPage({
           <div>
             <h2 className="font-semibold text-slate-100">Actualizaciones de la App</h2>
             <p className="text-xs text-slate-400">
-              Versión instalada: v1.1.0 · Las actualizaciones mantienen intacta tu base de datos SQLite
+              Versión instalada: v1.1.1 · Las actualizaciones mantienen intacta tu base de datos SQLite
             </p>
           </div>
           <div className="flex items-center gap-2">
